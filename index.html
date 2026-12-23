@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>កូដសម្ងាត់ • Real P2P Encrypted Call</title>
+  <!-- Google Fonts: Kantumruy Pro & Battambang for clean Khmer typography + Orbitron for Sci-Fi accents -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Battambang:wght@400;700&family=Kantumruy+Pro:wght@300;400;500;600;700&family=Orbitron:wght@500;700&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- PeerJS (WebRTC) CDN for Real Online P2P Communication -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            khmer: ['"Kantumruy Pro"', '"Battambang"', 'sans-serif'],
+            sci: ['"Orbitron"', 'monospace']
+          },
+          colors: {
+            neonCyan: '#00f5ff',
+            neonEmerald: '#10ff9c',
+            neonPurple: '#b84dff',
+            spaceDark: '#040712'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Base Sci-Fi Dark Theme */
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #040712;
+      color: #e2e8f0;
+      font-family: 'Kantumruy Pro', 'Battambang', sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* Full HD Animated Alien Canvas Background */
+    #alien-bg {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Glassmorphism Panel */
+    .glass-panel {
+      background: linear-gradient(145deg, rgba(10, 18, 42, 0.78), rgba(6, 10, 24, 0.88));
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(0, 245, 255, 0.22);
+      box-shadow: 0 0 28px rgba(0, 245, 255, 0.08), inset 0 0 20px rgba(184, 77, 255, 0.05);
+    }
+
+    /* Glowing Buttons */
+    .btn-neon-cyan {
+      background: linear-gradient(135deg, rgba(0, 245, 255, 0.24), rgba(0, 140, 255, 0.24));
+      border: 1px solid rgba(0, 245, 255, 0.7);
+      box-shadow: 0 0 18px rgba(0, 245, 255, 0.28);
+      transition: all 0.2s ease;
+    }
+    .btn-neon-cyan:hover:not(:disabled) {
+      background: linear-gradient(135deg, rgba(0, 245, 255, 0.4), rgba(0, 140, 255, 0.4));
+      box-shadow: 0 0 28px rgba(0, 245, 255, 0.55);
+      transform: translateY(-1px);
+    }
+
+    .btn-neon-emerald {
+      background: linear-gradient(135deg, rgba(16, 255, 156, 0.24), rgba(5, 150, 105, 0.28));
+      border: 1px solid rgba(16, 255, 156, 0.7);
+      box-shadow: 0 0 18px rgba(16, 255, 156, 0.28);
+      transition: all 0.2s ease;
+    }
+    .btn-neon-emerald:hover:not(:disabled) {
+      background: linear-gradient(135deg, rgba(16, 255, 156, 0.4), rgba(5, 150, 105, 0.45));
+      box-shadow: 0 0 28px rgba(16, 255, 156, 0.55);
+      transform: translateY(-1px);
+    }
+
+    .btn-neon-danger {
+      background: linear-gradient(135deg, rgba(255, 59, 92, 0.35), rgba(190, 18, 60, 0.45));
+      border: 1px solid rgba(255, 59, 92, 0.85);
+      box-shadow: 0 0 20px rgba(255, 59, 92, 0.35);
+      transition: all 0.2s ease;
+    }
+    .btn-neon-danger:hover:not(:disabled) {
+      background: linear-gradient(135deg, rgba(255, 59, 92, 0.55), rgba(190, 18, 60, 0.65));
+      box-shadow: 0 0 30px rgba(255, 59, 92, 0.65);
+    }
+
+    /* Big Pulsing Mic Button */
+    @keyframes micRing {
+      0% { transform: scale(1); opacity: 0.75; }
+      100% { transform: scale(1.48); opacity: 0; }
+    }
+    .mic-pulse::before {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 9999px;
+      border: 2px solid #10ff9c;
+      animation: micRing 1.4s infinite ease-out;
+    }
+
+    /* Audio Waveform Bars */
+    .wave-bar {
+      width: 4px;
+      border-radius: 9999px;
+      background: linear-gradient(to top, #00f5ff, #10ff9c, #b84dff);
+      height: 6px;
+      transition: height 0.15s ease;
+    }
+    .wave-active .wave-bar {
+      animation: wavePulse 0.85s infinite ease-in-out;
+    }
+    .wave-active .wave-bar:nth-child(2) { animation-delay: 0.1s; }
+    .wave-active .wave-bar:nth-child(3) { animation-delay: 0.2s; }
+    .wave-active .wave-bar:nth-child(4) { animation-delay: 0.3s; }
+    .wave-active .wave-bar:nth-child(5) { animation-delay: 0.4s; }
+    .wave-active .wave-bar:nth-child(6) { animation-delay: 0.25s; }
+    .wave-active .wave-bar:nth-child(7) { animation-delay: 0.15s; }
+
+    @keyframes wavePulse {
+      0%, 100% { height: 6px; opacity: 0.5; }
+      50% { height: 30px; opacity: 1; }
+    }
+
+    /* Spinner */
+    @keyframes scanSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .scan-spinner {
+      animation: scanSpin 1.4s linear infinite;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+    ::-webkit-scrollbar-thumb { background: rgba(0, 245, 255, 0.35); border-radius: 8px; }
+  </style>
+</head>
+<body class="relative antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+  <!-- Full HD Animated Alien Canvas Background -->
+  <canvas id="alien-bg"></canvas>
+
+  <!-- Floating Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs sm:max-w-sm w-full px-3 pointer-events-none"></div>
+
+  <!-- Main Wrapper -->
+  <div class="relative z-10 max-w-4xl mx-auto px-3 sm:px-6 py-4 sm:py-7 flex flex-col gap-5">
+
+    <!-- Header -->
+    <header class="glass-panel rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-500/30 via-emerald-500/20 to-purple-500/30 border border-cyan-400/50 flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(0,245,255,0.25)]">
+          <svg class="w-7 h-7 text-cyan-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-emerald-300 to-purple-300">
+            កូដសម្ងាត់ • Real P2P Call
+          </h1>
+          <p class="text-[11px] sm:text-xs text-slate-300">ទំនាក់ទំនងឯកជនផ្ទាល់ (WebRTC / PeerJS) • 2 នាក់</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="badge-network" class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="badge-network-text">Online</span>
+        </span>
+        <span class="px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 text-[11px] font-sci flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+          P2P ENCRYPTED
+        </span>
+      </div>
+    </header>
+
+    <!-- =============================================================== -->
+    <!-- HOST SETUP VIEW (Step 1 & Step 2) - Hidden in Guest Auto-Join   -->
+    <!-- =============================================================== -->
+    <div id="host-setup-view" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+
+      <!-- Step 1: Real Wi-Fi / IP Verification -->
+      <section class="glass-panel rounded-3xl p-5 flex flex-col justify-between gap-4">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-7 h-7 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 font-sci text-xs font-bold flex items-center justify-center">01</span>
+              <h2 class="text-base sm:text-lg font-bold text-white">ផ្ទៀងផ្ទាត់ Wi-Fi / IP</h2>
+            </div>
+            <span id="step1-status-pill" class="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-600 text-slate-300">រង់ចាំ</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-4">
+            ចុចផ្ទៀងផ្ទាត់ដើម្បីពិនិត្យការតភ្ជាប់អ៊ីនធឺណិត និងទាញយក IP ពិតប្រាកដ (Public IP) មុនពេលបង្កើត Link Call។
+          </p>
+
+          <div class="bg-slate-950/75 border border-cyan-500/25 rounded-2xl p-3.5 mb-3">
+            <div class="text-[11px] text-slate-400 mb-1">Public IP របស់អ្នក</div>
+            <div id="public-ip-display" class="font-sci text-sm sm:text-base text-cyan-300 tracking-wider">---.---.---.---</div>
+          </div>
+        </div>
+
+        <button id="btn-verify-ip" class="btn-neon-cyan w-full py-3.5 px-4 rounded-2xl text-white font-semibold text-sm flex items-center justify-center gap-2">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0"/></svg>
+          <span>ផ្ទៀងផ្ទាត់ Wi-Fi / IP</span>
+        </button>
+      </section>
+
+      <!-- Step 2: Create Real One-Time Call Link (Host) -->
+      <section id="step2-panel" class="glass-panel rounded-3xl p-5 flex flex-col justify-between gap-4 opacity-55 transition-opacity">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-7 h-7 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-sci text-xs font-bold flex items-center justify-center">02</span>
+              <h2 class="text-base sm:text-lg font-bold text-white">បង្កើត Link Call (P2P ពិត)</h2>
+            </div>
+            <span id="step2-status-pill" class="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-600 text-slate-300">ជាប់សោ</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-4">
+            បង្កើត PeerJS Link និង QR Code ដើម្បីឱ្យទូរសព្ទស្កេន ឬចុចចូល Call ដោយផ្ទាល់។
+          </p>
+        </div>
+
+        <button id="btn-create-link" disabled class="btn-neon-emerald w-full py-3.5 px-4 rounded-2xl text-white font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+          <span>បង្កើត Link Call</span>
+        </button>
+
+        <!-- Waiting & Shareable Link / QR Box -->
+        <div id="host-share-box" class="hidden bg-slate-950/85 border border-emerald-400/40 rounded-2xl p-4 flex flex-col items-center gap-3">
+          <div class="flex items-center gap-2 text-xs text-cyan-300 font-medium">
+            <span class="w-3.5 h-3.5 rounded-full border-2 border-cyan-400 border-t-transparent scan-spinner"></span>
+            <span id="host-wait-status">កំពុងរង់ចាំទូរសព្ទតភ្ជាប់...</span>
+          </div>
+
+          <img id="qr-code-img" src="" alt="QR Code" class="w-36 h-36 rounded-xl bg-white p-2 border border-cyan-400/50 shadow-lg" />
+
+          <div class="w-full flex gap-2">
+            <input id="share-url-input" type="text" readonly class="flex-1 bg-slate-900 border border-cyan-500/30 rounded-xl px-3 py-2 text-[11px] text-cyan-200 font-mono focus:outline-none" />
+            <button id="btn-copy-url" class="btn-neon-cyan px-3 py-2 rounded-xl text-xs font-semibold text-white shrink-0">ចម្លង</button>
+          </div>
+          <div class="text-[11px] text-slate-400 font-sci">Peer ID: <span id="host-peer-id-text" class="text-emerald-300">---</span></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- =============================================================== -->
+    <!-- REAL-TIME CALL SCREEN (Both Host & Guest - Mobile First!)       -->
+    <!-- =============================================================== -->
+    <section id="call-screen" class="hidden glass-panel rounded-3xl p-4 sm:p-6 flex flex-col gap-4 border-emerald-400/35">
+
+      <!-- Top Call Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-cyan-500/20">
+        <div class="flex items-center gap-3">
+          <div class="relative w-11 h-11 rounded-full bg-gradient-to-br from-emerald-500/30 to-cyan-500/30 border border-emerald-400/60 flex items-center justify-center text-lg">
+            📞
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="call-role-label" class="text-sm sm:text-base font-bold text-white">កំពុងតភ្ជាប់...</span>
+              <span id="call-timer" class="font-sci text-xs text-emerald-300 bg-emerald-500/15 border border-emerald-400/30 px-2 py-0.5 rounded-full">00:00</span>
+            </div>
+            <div id="call-conn-status" class="text-xs text-amber-300">កំពុងភ្ជាប់ទៅ PeerJS Server...</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- Language Selector -->
+          <select id="speech-lang" class="bg-slate-900 border border-cyan-500/40 text-cyan-200 text-xs rounded-xl px-2.5 py-2 focus:outline-none">
+            <option value="km-KH">🇰🇭 ភាសាខ្មែរ</option>
+            <option value="en-US">🇺🇸 English</option>
+          </select>
+          <!-- Toggle Show Encrypted Payload -->
+          <button id="btn-toggle-cipher" class="bg-slate-800/90 hover:bg-slate-700 border border-purple-500/40 text-purple-200 text-xs px-2.5 py-2 rounded-xl transition" title="បង្ហាញ/លាក់កូដអ៊ីនគ្រីប">
+            🔒 កូដ
+          </button>
+        </div>
+      </div>
+
+      <!-- Waveform Bar -->
+      <div class="flex items-center justify-between bg-slate-950/70 border border-cyan-500/20 rounded-2xl px-4 py-2.5">
+        <span id="mic-status-text" class="text-xs text-slate-300">ចុចប៊ូតុងម៉ៃក្រូហ្វូនដើម្បីនិយាយ</span>
+        <div id="call-waveform" class="flex items-center gap-1 h-8">
+          <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+          <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+        </div>
+      </div>
+
+      <!-- Live Encrypted Transcript Feed -->
+      <div id="call-messages" class="bg-slate-950/65 border border-slate-800 rounded-2xl p-3.5 sm:p-4 h-64 sm:h-80 overflow-y-auto flex flex-col gap-2.5">
+        <div class="text-center text-xs text-slate-400 my-auto">
+          សារ និងសំឡេងដែលបកប្រែជាអក្សរ នឹងបង្ហាញនៅទីនេះដោយស្វ័យប្រវត្តិ។
+        </div>
+      </div>
+
+      <!-- Quick Text Fallback Input -->
+      <div class="flex gap-2">
+        <input id="chat-text-input" type="text" placeholder="វាយសារសម្ងាត់ (ជំនួសការនិយាយ)..." class="flex-1 bg-slate-900/90 border border-cyan-500/35 rounded-2xl px-4 py-3 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400" />
+        <button id="btn-send-text" class="btn-neon-cyan text-white font-semibold px-5 py-3 rounded-2xl text-sm shrink-0">
+          ផ្ញើ
+        </button>
+      </div>
+
+      <!-- Phone Call Style Bottom Controls -->
+      <div class="flex items-center justify-around pt-2 pb-1 gap-4">
+        <!-- Speaker Mute / Unmute -->
+        <button id="btn-speaker-toggle" class="flex flex-col items-center gap-1.5 text-slate-200 hover:text-cyan-300 transition">
+          <div id="speaker-circle" class="w-13 h-13 p-3.5 rounded-full bg-slate-800/90 border border-cyan-500/40 flex items-center justify-center">
+            <svg class="w-6 h-6 text-cyan-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+          </div>
+          <span id="speaker-label" class="text-[11px]">បើកសំឡេង</span>
+        </button>
+
+        <!-- Big Pulsing Microphone (Speech-to-Text) -->
+        <button id="btn-big-mic" class="flex flex-col items-center gap-1.5 relative">
+          <div id="mic-circle" class="relative w-18 h-18 p-5 rounded-full bg-gradient-to-br from-emerald-500/40 to-cyan-500/40 border-2 border-emerald-400 shadow-[0_0_25px_rgba(16,255,156,0.45)] flex items-center justify-center transition-transform active:scale-95">
+            <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/></svg>
+          </div>
+          <span id="big-mic-label" class="text-xs font-semibold text-emerald-300">និយាយ</span>
+        </button>
+
+        <!-- Red End Call Button -->
+        <button id="btn-end-call" class="flex flex-col items-center gap-1.5 text-rose-200 hover:text-rose-100 transition">
+          <div class="w-13 h-13 p-3.5 rounded-full btn-neon-danger flex items-center justify-center">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </div>
+          <span class="text-[11px] font-semibold text-rose-300">បិទ Call</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- =============================================================== -->
+    <!-- HISTORY COUNTER PANEL (localStorage)                            -->
+    <!-- =============================================================== -->
+    <section class="glass-panel rounded-3xl p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold text-white">ប្រវត្តិទំនាក់ទំនង (Counter)</h3>
+          <p class="text-[11px] text-slate-400">រក្សាទុកក្នុង Browser របស់អ្នក</p>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <div class="bg-cyan-500/15 border border-cyan-400/35 rounded-xl px-3 py-1.5 text-center">
+            <div class="text-[10px] text-cyan-300">Call សរុប</div>
+            <div id="stat-calls" class="font-sci text-sm sm:text-base font-bold text-white">0</div>
+          </div>
+          <div class="bg-emerald-500/15 border border-emerald-400/35 rounded-xl px-3 py-1.5 text-center">
+            <div class="text-[10px] text-emerald-300">សារសរុប</div>
+            <div id="stat-msgs" class="font-sci text-sm sm:text-base font-bold text-white">0</div>
+          </div>
+          <button id="btn-clear-stats" class="bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 text-xs px-3 py-2 rounded-xl transition">
+            សម្អាត
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="text-center text-[11px] text-slate-400 pb-3">
+      កូដសម្ងាត់ • Real P2P Encrypted Call (GitHub Pages • PeerJS WebRTC)
+    </footer>
+  </div>
+
+  <!-- Main Application Script -->
+  <script>
+    /*************************************************************************
+     * 1. ANIMATED ALIEN / SCI-FI CANVAS BACKGROUND
+     *************************************************************************/
+    (function initBg() {
+      const canvas = document.getElementById('alien-bg');
+      const ctx = canvas.getContext('2d');
+      let w, h, stars = [], orbs = [];
+
+      function resize() {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      for (let i = 0; i < 70; i++) {
+        stars.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          r: Math.random() * 1.8 + 0.5,
+          vx: (Math.random() - 0.5) * 0.3,
+          vy: (Math.random() - 0.5) * 0.3,
+          color: ['#00f5ff', '#10ff9c', '#b84dff'][i % 3]
+        });
+      }
+      for (let i = 0; i < 3; i++) {
+        orbs.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          r: 180 + Math.random() * 120,
+          vx: (Math.random() - 0.5) * 0.14,
+          vy: (Math.random() - 0.5) * 0.14,
+          color: i === 0 ? 'rgba(0,245,255,0.08)' : i === 1 ? 'rgba(16,255,156,0.07)' : 'rgba(184,77,255,0.08)'
+        });
+      }
+
+      function render() {
+        ctx.fillStyle = '#040712';
+        ctx.fillRect(0, 0, w, h);
+
+        orbs.forEach(o => {
+          o.x += o.vx; o.y += o.vy;
+          if (o.x < -o.r || o.x > w + o.r) o.vx *= -1;
+          if (o.y < -o.r || o.y > h + o.r) o.vy *= -1;
+          const g = ctx.createRadialGradient(o.x, o.y, 10, o.x, o.y, o.r);
+          g.addColorStop(0, o.color);
+          g.addColorStop(1, 'transparent');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        stars.forEach(s => {
+          s.x += s.vx; s.y += s.vy;
+          if (s.x < 0 || s.x > w) s.vx *= -1;
+          if (s.y < 0 || s.y > h) s.vy *= -1;
+          ctx.fillStyle = s.color;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        requestAnimationFrame(render);
+      }
+      render();
+    })();
+
+    /*************************************************************************
+     * 2. STATE, ENCRYPTION (XOR + UTF-8 Base64) & LOCALSTORAGE STATS
+     *************************************************************************/
+    const STATS_KEY = 'secret_code_p2p_stats_v2';
+    const state = {
+      ipVerified: false,
+      secretKey: '',
+      peer: null,
+      conn: null,
+      isHost: true,
+      callActive: false,
+      speakerEnabled: true,
+      showCipher: false,
+      isListening: false,
+      recognition: null,
+      timerInt: null,
+      seconds: 0
+    };
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const cls = {
+        info: 'bg-slate-900/95 border-cyan-400/60 text-cyan-200',
+        success: 'bg-emerald-950/95 border-emerald-400/60 text-emerald-200',
+        warning: 'bg-amber-950/95 border-amber-400/60 text-amber-200',
+        error: 'bg-rose-950/95 border-rose-400/60 text-rose-200'
+      }[type] || 'bg-slate-900/95 border-cyan-400/60 text-cyan-200';
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto border rounded-2xl px-4 py-2.5 text-xs sm:text-sm shadow-xl ${cls}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3800);
+    }
+
+    // Real XOR + Base64 Encryption/Decryption with Secret Key (supports full Khmer Unicode)
+    function encryptMessage(plainText, key) {
+      const enc = new TextEncoder();
+      const dataBytes = enc.encode(plainText);
+      const keyBytes = enc.encode(key || 'SECRET_KEY');
+      const out = new Uint8Array(dataBytes.length);
+      for (let i = 0; i < dataBytes.length; i++) {
+        out[i] = dataBytes[i] ^ keyBytes[i % keyBytes.length];
+      }
+      let bin = '';
+      for (let i = 0; i < out.length; i++) bin += String.fromCharCode(out[i]);
+      return btoa(bin);
+    }
+
+    function decryptMessage(cipherB64, key) {
+      try {
+        const bin = atob(cipherB64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const keyBytes = new TextEncoder().encode(key || 'SECRET_KEY');
+        const out = new Uint8Array(bytes.length);
+        for (let i = 0; i < bytes.length; i++) {
+          out[i] = bytes[i] ^ keyBytes[i % keyBytes.length];
+        }
+        return new TextDecoder().decode(out);
+      } catch {
+        return '[មិនអាចឌីគ្រីបសារបានទេ]';
+      }
+    }
+
+    function randomKey(len = 12) {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let s = '';
+      for (let i = 0; i < len; i++) s += chars[Math.floor(Math.random() * chars.length)];
+      return s;
+    }
+
+    function getStats() {
+      try {
+        return JSON.parse(localStorage.getItem(STATS_KEY) || '{"calls":0,"msgs":0}');
+      } catch {
+        return { calls: 0, msgs: 0 };
+      }
+    }
+
+    function updateStats(addCall = 0, addMsg = 0) {
+      const st = getStats();
+      st.calls += addCall;
+      st.msgs += addMsg;
+      localStorage.setItem(STATS_KEY, JSON.stringify(st));
+      document.getElementById('stat-calls').textContent = st.calls;
+      document.getElementById('stat-msgs').textContent = st.msgs;
+    }
+
+    document.getElementById('btn-clear-stats').addEventListener('click', () => {
+      localStorage.removeItem(STATS_KEY);
+      document.getElementById('stat-calls').textContent = '0';
+      document.getElementById('stat-msgs').textContent = '0';
+      showToast('បានសម្អាតប្រវត្តិទំនាក់ទំនង!', 'info');
+    });
+
+    // Online / Offline Badge
+    function refreshNetwork() {
+      const badge = document.getElementById('badge-network');
+      const txt = document.getElementById('badge-network-text');
+      if (navigator.onLine) {
+        badge.className = 'px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs flex items-center gap-1.5';
+        txt.textContent = 'Online';
+      } else {
+        badge.className = 'px-3 py-1 rounded-full bg-rose-500/15 border border-rose-400/40 text-rose-300 text-xs flex items-center gap-1.5';
+        txt.textContent = 'Offline';
+      }
+    }
+    window.addEventListener('online', refreshNetwork);
+    window.addEventListener('offline', refreshNetwork);
+    refreshNetwork();
+
+    /*************************************************************************
+     * 3. STEP 1: REAL PUBLIC IP VERIFICATION (api.ipify.org)
+     *************************************************************************/
+    document.getElementById('btn-verify-ip').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-verify-ip');
+      const ipDisplay = document.getElementById('public-ip-display');
+      const pill = document.getElementById('step1-status-pill');
+
+      btn.disabled = true;
+      ipDisplay.textContent = 'កំពុងទាញយក IP...';
+
+      try {
+        const res = await fetch('https://api.ipify.org?format=json', { cache: 'no-store' });
+        const data = await res.json();
+        ipDisplay.textContent = data.ip || 'Connected';
+        pill.textContent = 'ជោគជ័យ';
+        pill.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300';
+        showToast(`ផ្ទៀងផ្ទាត់ IP បានសម្រេច៖ ${data.ip}`, 'success');
+      } catch {
+        ipDisplay.textContent = navigator.onLine ? 'Online (No IP Lookup)' : 'Offline Mode';
+        pill.textContent = 'Online';
+        pill.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300';
+        showToast('មិនអាចទាញ IP បានទេ ប៉ុន្តែអ្នកអាចបន្តបង្កើត Link បាន។', 'warning');
+      }
+
+      state.ipVerified = true;
+      btn.disabled = false;
+      document.getElementById('step2-panel').classList.remove('opacity-55');
+      document.getElementById('btn-create-link').disabled = false;
+      document.getElementById('step2-status-pill').textContent = 'ត្រៀមរួច';
+      document.getElementById('step2-status-pill').className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-cyan-300';
+    });
+
+    /*************************************************************************
+     * 4. STEP 2: HOST - CREATE REAL PEERJS CALL LINK + QR CODE
+     *************************************************************************/
+    document.getElementById('btn-create-link').addEventListener('click', () => {
+      if (typeof Peer === 'undefined') {
+        showToast('មិនអាចផ្ទុក PeerJS បានទេ។ សូមពិនិត្យអ៊ីនធឺណិត!', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btn-create-link');
+      btn.disabled = true;
+      state.isHost = true;
+      state.secretKey = randomKey(12);
+
+      const peer = new Peer();
+      state.peer = peer;
+
+      peer.on('open', (peerId) => {
+        const baseUrl = window.location.origin + window.location.pathname;
+        const shareUrl = `${baseUrl}?call=${encodeURIComponent(peerId)}&key=${encodeURIComponent(state.secretKey)}`;
+
+        document.getElementById('share-url-input').value = shareUrl;
+        document.getElementById('host-peer-id-text').textContent = peerId;
+        document.getElementById('qr-code-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(shareUrl)}`;
+        document.getElementById('host-share-box').classList.remove('hidden');
+        showToast('បានបង្កើត Link Call & QR Code រួចរាល់! កំពុងរង់ចាំទូរសព្ទ...', 'success');
+      });
+
+      peer.on('connection', (conn) => {
+        state.conn = conn;
+        setupDataConnection(conn, 'កុំព្យូទ័រ (Host) • បានភ្ជាប់ជាមួយទូរសព្ទ');
+      });
+
+      peer.on('error', (err) => {
+        showToast(`PeerJS Error: ${err.type}`, 'error');
+        btn.disabled = false;
+      });
+    });
+
+    document.getElementById('btn-copy-url').addEventListener('click', () => {
+      const inp = document.getElementById('share-url-input');
+      inp.select();
+      inp.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast('បានចម្លង Link Call រួចរាល់!', 'success');
+      } catch {
+        showToast('សូមចម្លង Link ដោយដៃ។', 'warning');
+      }
+    });
+
+    /*************************************************************************
+     * 5. STEP 3: GUEST AUTO-JOIN (When URL has ?call=PEER_ID&key=SECRET_KEY)
+     *************************************************************************/
+    function startGuestAutoJoin(hostPeerId, key) {
+      state.isHost = false;
+      state.secretKey = key;
+
+      document.getElementById('host-setup-view').classList.add('hidden');
+      document.getElementById('call-screen').classList.remove('hidden');
+      document.getElementById('call-role-label').textContent = 'ទូរសព្ទ (Guest)';
+      document.getElementById('call-conn-status').textContent = 'កំពុងតភ្ជាប់ទៅកុំព្យូទ័រ...';
+
+      if (typeof Peer === 'undefined') {
+        document.getElementById('call-conn-status').textContent = 'មិនអាចផ្ទុក PeerJS បានទេ';
+        return;
+      }
+
+      const peer = new Peer();
+      state.peer = peer;
+
+      peer.on('open', () => {
+        const conn = peer.connect(hostPeerId, { reliable: true });
+        state.conn = conn;
+        setupDataConnection(conn, 'ទូរសព្ទ (Guest) • បានភ្ជាប់ជាមួយកុំព្យូទ័រ');
+      });
+
+      peer.on('error', (err) => {
+        document.getElementById('call-conn-status').textContent = 'មិនអាចតភ្ជាប់បានទេ (Link ផុតកំណត់ ឬ Host បិទ)';
+        document.getElementById('call-conn-status').className = 'text-xs text-rose-400';
+        showToast(`ភ្ជាប់បរាជ័យ៖ ${err.type}`, 'error');
+      });
+    }
+
+    /*************************************************************************
+     * 6. SHARED P2P DATA CONNECTION & CALL SCREEN LOGIC
+     *************************************************************************/
+    function setupDataConnection(conn, connectedLabel) {
+      conn.on('open', () => {
+        state.callActive = true;
+        updateStats(1, 0);
+
+        document.getElementById('host-setup-view').classList.add('hidden');
+        document.getElementById('call-screen').classList.remove('hidden');
+        document.getElementById('call-role-label').textContent = state.isHost ? 'កុំព្យូទ័រ (Host)' : 'ទូរសព្ទ (Guest)';
+        document.getElementById('call-conn-status').textContent = connectedLabel;
+        document.getElementById('call-conn-status').className = 'text-xs text-emerald-300';
+        document.getElementById('call-waveform').classList.add('wave-active');
+
+        startCallTimer();
+        appendTranscript('system', 'បានភ្ជាប់ទំនាក់ទំនង P2P Encrypted ដោយជោគជ័យ! អាចនិយាយ ឬផ្ញើសារបានហើយ។');
+        showToast('បានភ្ជាប់ Call ដោយជោគជ័យ!', 'success');
+      });
+
+      conn.on('data', (payload) => {
+        if (!payload) return;
+        if (payload.type === 'END_CALL') {
+          showToast('ភាគីម្ខាងទៀតបានបិទ Call ហើយ។', 'warning');
+          endCallCleanup(false);
+          return;
+        }
+        if (payload.type === 'MSG' && payload.cipher) {
+          const decrypted = decryptMessage(payload.cipher, state.secretKey);
+          appendTranscript('remote', decrypted, payload.cipher);
+          updateStats(0, 1);
+          speakText(decrypted);
+        }
+      });
+
+      conn.on('close', () => {
+        if (state.callActive) {
+          endCallCleanup(false);
+        }
+      });
+
+      conn.on('error', () => {
+        showToast('ការតភ្ជាប់មានបញ្ហា។', 'error');
+      });
+    }
+
+    function sendEncryptedMessage(plainText) {
+      const clean = plainText.trim();
+      if (!clean) return;
+      const cipher = encryptMessage(clean, state.secretKey);
+
+      if (state.conn && state.conn.open) {
+        state.conn.send({ type: 'MSG', cipher });
+      } else {
+        showToast('មិនទាន់ភ្ជាប់ជាមួយភាគីម្ខាងទៀតទេ!', 'warning');
+        return;
+      }
+
+      appendTranscript('local', clean, cipher);
+      updateStats(0, 1);
+    }
+
+    function appendTranscript(who, plainText, cipher = '') {
+      const box = document.getElementById('call-messages');
+      if (box.querySelector('.text-center') && who !== 'system') {
+        box.innerHTML = '';
+      }
+
+      const div = document.createElement('div');
+      if (who === 'system') {
+        div.className = 'text-center text-xs text-cyan-200 bg-cyan-500/10 border border-cyan-500/25 rounded-xl py-2 px-3';
+        div.textContent = plainText;
+      } else {
+        const isLocal = who === 'local';
+        div.className = `max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
+          isLocal
+            ? 'self-end bg-cyan-500/20 border border-cyan-400/40 text-white'
+            : 'self-start bg-emerald-500/20 border border-emerald-400/40 text-white'
+        }`;
+        div.innerHTML = `
+          <div class="text-[10px] ${isLocal ? 'text-cyan-300' : 'text-emerald-300'} font-semibold mb-1">
+            ${isLocal ? 'អ្នក (បានផ្ញើ)' : 'ភាគីម្ខាងទៀត (បានទទួល)'} • ${new Date().toLocaleTimeString()}
+          </div>
+          <div>${plainText}</div>
+          <div class="cipher-preview ${state.showCipher ? '' : 'hidden'} mt-1.5 pt-1 border-t border-white/10 text-[10px] font-mono text-purple-300 break-all">
+            🔒 ${cipher}
+          </div>
+        `;
+      }
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    // Text-to-Speech (Auto speak received messages)
+    function speakText(text) {
+      if (!state.speakerEnabled || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = document.getElementById('speech-lang').value;
+        u.rate = 0.98;
+        window.speechSynthesis.speak(u);
+      } catch {}
+    }
+
+    // Call Timer
+    function startCallTimer() {
+      state.seconds = 0;
+      if (state.timerInt) clearInterval(state.timerInt);
+      state.timerInt = setInterval(() => {
+        state.seconds++;
+        const m = String(Math.floor(state.seconds / 60)).padStart(2, '0');
+        const s = String(state.seconds % 60).padStart(2, '0');
+        document.getElementById('call-timer').textContent = `${m}:${s}`;
+      }, 1000);
+    }
+
+    // End Call & Destroy Peer
+    function endCallCleanup(notifyPeer = true) {
+      if (notifyPeer && state.conn && state.conn.open) {
+        try { state.conn.send({ type: 'END_CALL' }); } catch {}
+      }
+      if (state.timerInt) clearInterval(state.timerInt);
+      if (state.recognition && state.isListening) {
+        try { state.recognition.stop(); } catch {}
+      }
+      if (state.conn) {
+        try { state.conn.close(); } catch {}
+      }
+      if (state.peer) {
+        try { state.peer.destroy(); } catch {}
+      }
+      state.callActive = false;
+      state.conn = null;
+      state.peer = null;
+
+      document.getElementById('call-waveform').classList.remove('wave-active');
+      document.getElementById('call-conn-status').textContent = 'បានបិទ Call • Link ផុតកំណត់';
+      document.getElementById('call-conn-status').className = 'text-xs text-rose-400';
+      document.getElementById('mic-circle').classList.remove('mic-pulse');
+      appendTranscript('system', 'ការហៅត្រូវបានបិទ។ ទំនាក់ទំនង និង Link ត្រូវបានបញ្ចប់។');
+    }
+
+    /*************************************************************************
+     * 7. UI BUTTON HANDLERS
+     *************************************************************************/
+    document.getElementById('btn-send-text').addEventListener('click', () => {
+      const inp = document.getElementById('chat-text-input');
+      sendEncryptedMessage(inp.value);
+      inp.value = '';
+    });
+    document.getElementById('chat-text-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        sendEncryptedMessage(e.target.value);
+        e.target.value = '';
+      }
+    });
+
+    document.getElementById('btn-toggle-cipher').addEventListener('click', () => {
+      state.showCipher = !state.showCipher;
+      document.querySelectorAll('.cipher-preview').forEach(el => {
+        el.classList.toggle('hidden', !state.showCipher);
+      });
+    });
+
+    document.getElementById('btn-speaker-toggle').addEventListener('click', () => {
+      state.speakerEnabled = !state.speakerEnabled;
+      document.getElementById('speaker-label').textContent = state.speakerEnabled ? 'បើកសំឡេង' : 'បិទសំឡេង';
+      showToast(state.speakerEnabled ? 'បានបើកសំឡេងអាន (TTS)' : 'បានបិទសំឡេងអាន', 'info');
+    });
+
+    document.getElementById('btn-end-call').addEventListener('click', () => {
+      endCallCleanup(true);
+      showToast('បានបិទ Call រួចរាល់!', 'error');
+    });
+
+    // Big Pulsing Microphone (Speech-to-Text)
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    document.getElementById('btn-big-mic').addEventListener('click', () => {
+      if (!SpeechRec) {
+        showToast('Browser មិនគាំទ្រ SpeechRecognition ទេ សូមវាយសារជំនួស។', 'error');
+        return;
+      }
+      if (state.isListening && state.recognition) {
+        state.recognition.stop();
+        return;
+      }
+
+      const rec = new SpeechRec();
+      rec.lang = document.getElementById('speech-lang').value;
+      rec.interimResults = false;
+      state.recognition = rec;
+
+      rec.onstart = () => {
+        state.isListening = true;
+        document.getElementById('mic-circle').classList.add('mic-pulse');
+        document.getElementById('big-mic-label').textContent = 'កំពុងស្តាប់...';
+        document.getElementById('mic-status-text').textContent = 'កំពុងស្តាប់សំឡេងរបស់អ្នក...';
+      };
+
+      rec.onresult = (e) => {
+        const text = e.results[0][0].transcript;
+        sendEncryptedMessage(text);
+      };
+
+      rec.onerror = (e) => {
+        showToast(`បញ្ហាម៉ៃក្រូហ្វូន៖ ${e.error}`, 'warning');
+      };
+
+      rec.onend = () => {
+        state.isListening = false;
+        document.getElementById('mic-circle').classList.remove('mic-pulse');
+        document.getElementById('big-mic-label').textContent = 'និយាយ';
+        document.getElementById('mic-status-text').textContent = 'ចុចប៊ូតុងម៉ៃក្រូហ្វូនដើម្បីនិយាយ';
+      };
+
+      try {
+        rec.start();
+      } catch {
+        showToast('មិនអាចបើកម៉ៃក្រូហ្វូនបានទេ។', 'error');
+      }
+    });
+
+    /*************************************************************************
+     * 8. INIT ON LOAD
+     *************************************************************************/
+    window.addEventListener('DOMContentLoaded', () => {
+      updateStats(0, 0);
+      const params = new URLSearchParams(window.location.search);
+      const callId = params.get('call');
+      const key = params.get('key');
+      if (callId && key) {
+        startGuestAutoJoin(callId, key);
+      }
+    });
+  </script>
+</body>
+</html>
